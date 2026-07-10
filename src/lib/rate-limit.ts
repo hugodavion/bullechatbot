@@ -112,12 +112,13 @@ async function checkRateLimitDistributed(
 }
 
 export async function checkChatRateLimit(clientId: string) {
-  if (process.env.NODE_ENV === "production" && !hasUpstash()) {
-    console.error("[Bulle] UPSTASH_REDIS_REST_* requis en production");
-    return { allowed: false, retryAfterSec: 60 };
-  }
   const limiter = await getChatLimiter();
   if (limiter) return checkRateLimitDistributed(limiter, clientId);
+  if (process.env.NODE_ENV === "production" && !hasUpstash()) {
+    console.warn(
+      "[Bulle] UPSTASH_REDIS_REST_* absent — rate limit mémoire par instance"
+    );
+  }
   return checkRateLimitMemory(
     `chat:${clientId}`,
     LIMITS.chatRateLimit,
@@ -126,12 +127,13 @@ export async function checkChatRateLimit(clientId: string) {
 }
 
 export async function checkSyncRateLimit(clientId: string) {
-  if (process.env.NODE_ENV === "production" && !hasUpstash()) {
-    console.error("[Bulle] UPSTASH_REDIS_REST_* requis en production");
-    return { allowed: false, retryAfterSec: 60 };
-  }
   const limiter = await getSyncLimiter();
   if (limiter) return checkRateLimitDistributed(limiter, clientId);
+  if (process.env.NODE_ENV === "production" && !hasUpstash()) {
+    console.warn(
+      "[Bulle] UPSTASH_REDIS_REST_* absent — rate limit mémoire par instance"
+    );
+  }
   return checkRateLimitMemory(
     `sync:${clientId}`,
     LIMITS.syncRateLimit,
