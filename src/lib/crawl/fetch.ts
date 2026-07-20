@@ -1,6 +1,6 @@
 const MAX_PAGES = parseInt(process.env.BULLE_CRAWL_MAX_PAGES ?? "30", 10);
 const FETCH_TIMEOUT = parseInt(process.env.BULLE_CRAWL_TIMEOUT_MS ?? "8000", 10);
-const USER_AGENT = "BulleBot/1.0 (+https://bulle-chatbot.vercel.app)";
+const USER_AGENT = "BulleBot/1.0 (+https://bullechatbot.vercel.app)";
 
 export async function fetchPage(url: string): Promise<string | null> {
   try {

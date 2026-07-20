@@ -6,9 +6,9 @@ Collez avant `</body>`. `bulle.js` est un **loader léger** (non mis en cache lo
 
 ```html
 <script
-  src="https://bulle-chatbot.vercel.app/widget/bulle.js"
+  src="https://bullechatbot.vercel.app/widget/bulle.js"
   data-site-key="bulle_VOTRE_CLE"
-  data-api="https://bulle-chatbot.vercel.app"
+  data-api="https://bullechatbot.vercel.app"
   defer
 ></script>
 ```
@@ -24,7 +24,7 @@ Dans `vercel.json` du site client :
   "rewrites": [
     {
       "source": "/api/bulle/:path*",
-      "destination": "https://bulle-chatbot.vercel.app/api/:path*"
+      "destination": "https://bullechatbot.vercel.app/api/:path*"
     }
   ]
 }
@@ -34,7 +34,7 @@ Snippet (sans `data-api`, le widget utilise `/api/bulle` sur le même domaine) :
 
 ```html
 <script
-  src="https://bulle-chatbot.vercel.app/widget/bulle.js"
+  src="https://bullechatbot.vercel.app/widget/bulle.js"
   data-site-key="bulle_VOTRE_CLE"
   data-proxy="same-origin"
   defer
@@ -56,7 +56,7 @@ export default function RootLayout({ children }) {
       <body>
         {children}
         <Script
-          src="https://bulle-chatbot.vercel.app/widget/bulle.js"
+          src="https://bullechatbot.vercel.app/widget/bulle.js"
           data-site-key="bulle_VOTRE_CLE"
           data-proxy="same-origin"
           strategy="lazyOnload"
@@ -80,7 +80,7 @@ Avec proxy, ajouter le rewrite dans `vercel.json` à la racine du projet.
 ## Créer une nouvelle clé
 
 ```bash
-curl -X POST https://bulle-chatbot.vercel.app/api/sites \
+curl -X POST https://bullechatbot.vercel.app/api/sites \
   -H "Authorization: Bearer VOTRE_BULLE_ADMIN_SECRET" \
   -H "Content-Type: application/json" \
   -d '{"name":"Nom du site","domain":"mondomaine.fr,www.mondomaine.fr"}'
@@ -101,7 +101,7 @@ Via `PATCH /api/sites` (admin) :
 Preset Bulle ton site : `config/site-presets/bulletonsite.json`. Application en prod :
 
 ```bash
-BULLE_URL=https://bulle-chatbot.vercel.app BULLE_ADMIN_SECRET=xxx npm run apply:instructions -- bulletonsite
+BULLE_URL=https://bullechatbot.vercel.app BULLE_ADMIN_SECRET=xxx npm run apply:instructions -- bulletonsite
 ```
 
 Après modification du contenu d'un site client, lancer une **ré-indexation** depuis l'admin pour que Bulle lise les nouveaux textes.

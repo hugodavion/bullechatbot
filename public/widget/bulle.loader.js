@@ -11,7 +11,7 @@
       var parsed = new URL(origin.src);
       return parsed.origin + parsed.pathname.replace(/\/[^/]+$/, "");
     } catch (e) {
-      return "https://bulle-chatbot.vercel.app/widget";
+      return "https://bullechatbot.vercel.app/widget";
     }
   })();
 

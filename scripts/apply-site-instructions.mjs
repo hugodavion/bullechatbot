@@ -3,7 +3,7 @@
  * Applique les instructions Bulle d'un preset (config/site-presets/*.json).
  *
  * Usage :
- *   BULLE_URL=https://bulle-chatbot.vercel.app BULLE_ADMIN_SECRET=xxx \
+ *   BULLE_URL=https://bullechatbot.vercel.app BULLE_ADMIN_SECRET=xxx \
  *     node scripts/apply-site-instructions.mjs bulletonsite
  */
 import { readFileSync } from "fs";

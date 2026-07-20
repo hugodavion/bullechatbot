@@ -4,7 +4,7 @@ Assistant IA embarquable pour sites web — widget JS + API Next.js.
 
 | | |
 |---|---|
-| **URL production** | https://bulle-chatbot.vercel.app |
+| **URL production** | https://bullechatbot.vercel.app |
 | **Dépôt GitHub** | [github.com/dariohd/BulleChatBot](https://github.com/dariohd/BulleChatBot) |
 | **Notes techniques** | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | **Intégration client** | [docs/INTEGRATION.md](docs/INTEGRATION.md) |
@@ -61,16 +61,16 @@ Visiteur → widget JS → /api/chat (Vercel) → Mistral → stream
    BULLE_MODEL=mistral-small-latest
    MISTRAL_API_KEY=...
    BULLE_ADMIN_SECRET=...
-   NEXT_PUBLIC_BULLE_URL=https://bulle-chatbot.vercel.app
+   NEXT_PUBLIC_BULLE_URL=https://bullechatbot.vercel.app
    BLOB_READ_WRITE_TOKEN=...
    CRON_SECRET=...
    ```
 2. Sur les sites clients :
    ```html
    <script
-     src="https://bulle-chatbot.vercel.app/widget/bulle.js"
+     src="https://bullechatbot.vercel.app/widget/bulle.js"
      data-site-key="bulle_..."
-     data-api="https://bulle-chatbot.vercel.app"
+     data-api="https://bullechatbot.vercel.app"
      defer
    ></script>
    ```
@@ -105,7 +105,7 @@ Avec `MISTRAL_API_KEY`, Bulle indexe aussi les embeddings (`mistral-embed`) pour
 Chaque client a sa propre clé site. Création via l'API admin :
 
 ```bash
-curl -X POST https://bulle-chatbot.vercel.app/api/sites \
+curl -X POST https://bullechatbot.vercel.app/api/sites \
   -H "Authorization: Bearer $BULLE_ADMIN_SECRET" \
   -H "Content-Type: application/json" \
   -d '{"name":"Mon client","domain":"monsite.fr"}'
