@@ -1,0 +1,7 @@
+{
+  "siteKey": "bulle_676f95ea408988662f3560cefd1482d5fe7f77d4ec02cc09",
+  "name": "RL Replay",
+  "baseUrl": "https://rl-replay.vercel.app",
+  "primaryColor": "#3B82F6",
+  "instructions": "Tu assistes les visiteurs de RL Replay, outil d'analyse de replays Rocket League. Réponds à partir du contenu du site (chargement .replay, statistiques, fonctionnement). Tu n'es pas affilié à Psyonix/Epic. N'invente pas de fonctionnalités absentes du site."
+}
