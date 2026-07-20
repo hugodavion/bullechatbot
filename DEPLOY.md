@@ -1,6 +1,6 @@
 # Déploiement Vercel — Bulle
 
-URL production : **https://bulle-chatbot.vercel.app**
+URL production : **https://bullechatbot.vercel.app**
 
 ## Autonomie (install and forget)
 
@@ -35,7 +35,7 @@ Aucun autre service n'est requis.
 | `BULLE_MODEL` | `mistral-small-latest` |
 | `MISTRAL_API_KEY` | clé API Mistral |
 | `BULLE_ADMIN_SECRET` | secret pour l'admin et la création de sites |
-| `NEXT_PUBLIC_BULLE_URL` | `https://bulle-chatbot.vercel.app` |
+| `NEXT_PUBLIC_BULLE_URL` | `https://bullechatbot.vercel.app` |
 | `BLOB_READ_WRITE_TOKEN` | auto via intégration Vercel Blob |
 | `CRON_SECRET` | secret pour le cron de re-indexation |
 
@@ -86,7 +86,7 @@ Sans Upstash, tout fonctionne normalement. L'admin affiche « mémoire par insta
 
 1. Créer le site via l'API (recommandé) :
    ```bash
-   curl -X POST https://bulle-chatbot.vercel.app/api/sites \
+   curl -X POST https://bullechatbot.vercel.app/api/sites \
      -H "Authorization: Bearer $BULLE_ADMIN_SECRET" \
      -H "Content-Type: application/json" \
      -d '{"name":"Client XYZ","domain":"client.fr"}'
@@ -100,9 +100,9 @@ Les sites sont persistés automatiquement dans Blob. Plus besoin de redéployer 
 
 ```html
 <script
-  src="https://bulle-chatbot.vercel.app/widget/bulle.js"
+  src="https://bullechatbot.vercel.app/widget/bulle.js"
   data-site-key="bulle_..."
-  data-api="https://bulle-chatbot.vercel.app"
+  data-api="https://bullechatbot.vercel.app"
   defer
 ></script>
 ```
@@ -111,7 +111,7 @@ Le widget déclenche automatiquement `/api/index/sync` au premier chargement.
 
 ## Tableau de bord
 
-https://bulle-chatbot.vercel.app/admin
+https://bullechatbot.vercel.app/admin
 
 Connexion avec `BULLE_ADMIN_SECRET`. Affiche les sites, l'état d'indexation, les jauges de consommation, les alertes quota (80 % / 100 %), les erreurs API récentes et les statistiques cumulées.
 
@@ -129,7 +129,7 @@ npx vercel env ls            # voir les variables
 Depuis le site client (widget ou curl avec `Origin` autorisé) :
 
 ```bash
-curl -X POST https://bulle-chatbot.vercel.app/api/index/sync \
+curl -X POST https://bullechatbot.vercel.app/api/index/sync \
   -H "Content-Type: application/json" \
   -d '{"siteKey":"bulle_...","force":true}'
 ```
@@ -137,7 +137,7 @@ curl -X POST https://bulle-chatbot.vercel.app/api/index/sync \
 Depuis l'admin (sans contrainte d'origine) :
 
 ```bash
-curl -X POST https://bulle-chatbot.vercel.app/api/admin/reindex \
+curl -X POST https://bullechatbot.vercel.app/api/admin/reindex \
   -H "Authorization: Bearer $BULLE_ADMIN_SECRET" \
   -H "Content-Type: application/json" \
   -d '{"siteKey":"bulle_...","force":true}'
