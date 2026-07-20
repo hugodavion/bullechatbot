@@ -40,6 +40,6 @@
       throw new Error("manifest invalid");
     })
     .catch(function () {
-      inject("bulle.v031.js", "0.3.1");
+      inject("bulle.v032.js", "0.3.2");
     });
 })();
