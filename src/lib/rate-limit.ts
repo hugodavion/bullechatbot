@@ -7,8 +7,12 @@ interface Bucket {
 
 const buckets = new Map<string, Bucket>();
 
-let chatLimiter: import("@upstash/ratelimit").Ratelimit | null | undefined;
-let syncLimiter: import("@upstash/ratelimit").Ratelimit | null | undefined;
+// Un limiteur Upstash par nom (chat, sync, admin-login...), créé une seule fois
+// et réutilisé — évite de recréer un client Redis à chaque requête.
+const distributedLimiters = new Map<
+  string,
+  import("@upstash/ratelimit").Ratelimit | null
+>();
 
 function pruneExpired(now: number) {
   if (buckets.size < 5000) return;
@@ -27,42 +31,28 @@ function hasUpstash(): boolean {
   return hasDistributedRateLimit();
 }
 
-async function getChatLimiter() {
-  if (chatLimiter !== undefined) return chatLimiter;
+async function getDistributedLimiter(
+  name: string,
+  limit: number,
+  windowMs: number
+) {
+  if (distributedLimiters.has(name)) return distributedLimiters.get(name)!;
   if (!hasUpstash()) {
-    chatLimiter = null;
+    distributedLimiters.set(name, null);
     return null;
   }
   const { Ratelimit } = await import("@upstash/ratelimit");
   const { Redis } = await import("@upstash/redis");
-  chatLimiter = new Ratelimit({
+  const limiter = new Ratelimit({
     redis: Redis.fromEnv(),
     limiter: Ratelimit.slidingWindow(
-      LIMITS.chatRateLimit,
-      `${Math.ceil(LIMITS.chatRateWindowMs / 1000)} s`
+      limit,
+      `${Math.ceil(windowMs / 1000)} s`
     ),
-    prefix: "bulle:chat",
+    prefix: `bulle:${name}`,
   });
-  return chatLimiter;
-}
-
-async function getSyncLimiter() {
-  if (syncLimiter !== undefined) return syncLimiter;
-  if (!hasUpstash()) {
-    syncLimiter = null;
-    return null;
-  }
-  const { Ratelimit } = await import("@upstash/ratelimit");
-  const { Redis } = await import("@upstash/redis");
-  syncLimiter = new Ratelimit({
-    redis: Redis.fromEnv(),
-    limiter: Ratelimit.slidingWindow(
-      LIMITS.syncRateLimit,
-      `${Math.ceil(LIMITS.syncRateWindowMs / 1000)} s`
-    ),
-    prefix: "bulle:sync",
-  });
-  return syncLimiter;
+  distributedLimiters.set(name, limiter);
+  return limiter;
 }
 
 export function getRequestClientId(req: Request, siteKey: string): string {
@@ -111,14 +101,25 @@ async function checkRateLimitDistributed(
   };
 }
 
-export async function checkChatRateLimit(clientId: string) {
-  const limiter = await getChatLimiter();
-  if (limiter) return checkRateLimitDistributed(limiter, clientId);
-  if (process.env.NODE_ENV === "production" && !hasUpstash()) {
+let warnedMemoryFallback = false;
+function warnMemoryFallbackOnce() {
+  if (warnedMemoryFallback || hasUpstash()) return;
+  if (process.env.NODE_ENV === "production") {
     console.warn(
-      "[Bulle] UPSTASH_REDIS_REST_* absent — rate limit mémoire par instance"
+      "[Bulle] UPSTASH_REDIS_REST_* absent — rate limit mémoire par instance (non partagé entre instances Vercel)"
     );
   }
+  warnedMemoryFallback = true;
+}
+
+export async function checkChatRateLimit(clientId: string) {
+  const limiter = await getDistributedLimiter(
+    "chat",
+    LIMITS.chatRateLimit,
+    LIMITS.chatRateWindowMs
+  );
+  if (limiter) return checkRateLimitDistributed(limiter, clientId);
+  warnMemoryFallbackOnce();
   return checkRateLimitMemory(
     `chat:${clientId}`,
     LIMITS.chatRateLimit,
@@ -127,17 +128,32 @@ export async function checkChatRateLimit(clientId: string) {
 }
 
 export async function checkSyncRateLimit(clientId: string) {
-  const limiter = await getSyncLimiter();
+  const limiter = await getDistributedLimiter(
+    "sync",
+    LIMITS.syncRateLimit,
+    LIMITS.syncRateWindowMs
+  );
   if (limiter) return checkRateLimitDistributed(limiter, clientId);
-  if (process.env.NODE_ENV === "production" && !hasUpstash()) {
-    console.warn(
-      "[Bulle] UPSTASH_REDIS_REST_* absent — rate limit mémoire par instance"
-    );
-  }
+  warnMemoryFallbackOnce();
   return checkRateLimitMemory(
     `sync:${clientId}`,
     LIMITS.syncRateLimit,
     LIMITS.syncRateWindowMs
+  );
+}
+
+export async function checkAdminLoginRateLimit(clientId: string) {
+  const limiter = await getDistributedLimiter(
+    "admin-login",
+    LIMITS.adminLoginRateLimit,
+    LIMITS.adminLoginRateWindowMs
+  );
+  if (limiter) return checkRateLimitDistributed(limiter, clientId);
+  warnMemoryFallbackOnce();
+  return checkRateLimitMemory(
+    `admin-login:${clientId}`,
+    LIMITS.adminLoginRateLimit,
+    LIMITS.adminLoginRateWindowMs
   );
 }
 

@@ -9,6 +9,7 @@ import {
   optionsResponse,
   rateLimitResponse,
 } from "@/lib/cors";
+import { LIMITS } from "@/lib/env";
 import {
   getSiteIndexSummary,
   searchSiteKnowledge,
@@ -157,6 +158,9 @@ export async function POST(req: Request) {
         role: m.role,
         content: m.content,
       })),
+      // Coupe-circuit coût : évite une réponse anormalement longue (boucle du
+      // modèle, prompt abusif...) qui gonflerait la facture Mistral.
+      maxOutputTokens: LIMITS.maxOutputTokens,
       onFinish: ({ text }) => {
         if (!site.logConversations || !text) return;
         void appendConversationEntry(
