@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from "crypto";
 import type { SiteConfig } from "@/lib/types";
 
 const PRIVATE_HOST_RE =
@@ -17,6 +18,38 @@ export function isAllowedWebhookUrl(raw: string): boolean {
   }
 }
 
+export function webhookSigningSecret(): string | null {
+  return (
+    process.env.BULLE_WEBHOOK_SECRET ||
+    process.env.BULLE_ADMIN_SECRET ||
+    null
+  );
+}
+
+export function signWebhookPayload(
+  body: string,
+  timestamp: string,
+  secret: string
+): string {
+  return createHmac("sha256", secret)
+    .update(`${timestamp}.${body}`)
+    .digest("hex");
+}
+
+export function verifyWebhookSignature(
+  body: string,
+  timestamp: string,
+  signatureHeader: string,
+  secret: string
+): boolean {
+  const provided = signatureHeader.replace(/^v1=/i, "").trim();
+  const expected = signWebhookPayload(body, timestamp, secret);
+  const a = Buffer.from(expected);
+  const b = Buffer.from(provided);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
 export async function dispatchWebhook(
   site: SiteConfig,
   payload: Record<string, unknown>
@@ -27,18 +60,31 @@ export async function dispatchWebhook(
     return;
   }
 
+  const bodyObject = {
+    siteKey: site.siteKey,
+    siteName: site.name,
+    at: new Date().toISOString(),
+    ...payload,
+  };
+  const body = JSON.stringify(bodyObject);
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "X-Bulle-Timestamp": timestamp,
+  };
+
+  const secret = webhookSigningSecret();
+  if (secret) {
+    headers["X-Bulle-Signature"] = `v1=${signWebhookPayload(body, timestamp, secret)}`;
+  }
+
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
     await fetch(site.webhookUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        siteKey: site.siteKey,
-        siteName: site.name,
-        at: new Date().toISOString(),
-        ...payload,
-      }),
+      headers,
+      body,
       signal: controller.signal,
     });
     clearTimeout(timeout);

@@ -1,4 +1,5 @@
 import { reindexNextSite } from "@/lib/index/service";
+import { purgeExpiredConversationsForAllSites } from "@/lib/retention";
 import { NextResponse } from "next/server";
 
 export const maxDuration = 60;
@@ -19,10 +20,12 @@ export async function GET(req: Request) {
   }
 
   const result = await reindexNextSite();
+  const retention = await purgeExpiredConversationsForAllSites();
 
   return NextResponse.json({
     ok: result.ok,
     reindexedAt: new Date().toISOString(),
     result,
+    retention,
   });
 }

@@ -1,5 +1,4 @@
 import { isAdminRequest } from "@/lib/auth";
-import { deleteSiteAnalytics } from "@/lib/analytics";
 import {
   createSite,
   deleteSite,
@@ -9,6 +8,7 @@ import {
   toPublicSiteConfig,
   updateSite,
 } from "@/lib/sites";
+import { cascadeDeleteSiteData } from "@/lib/site-cleanup";
 import { jsonWithCors, optionsResponse } from "@/lib/cors";
 import {
   createSiteSchema,
@@ -118,8 +118,8 @@ export async function DELETE(req: Request) {
       return jsonWithCors({ error: "Site non trouvé" }, { status: 404 });
     }
 
-    await deleteSiteAnalytics(parsed.data.siteKey);
-    return jsonWithCors({ ok: true });
+    const cleanup = await cascadeDeleteSiteData(parsed.data.siteKey);
+    return jsonWithCors({ ok: true, cleanup });
   } catch {
     return jsonWithCors({ error: "Erreur lors de la suppression" }, { status: 500 });
   }
