@@ -1,28 +1,18 @@
-import { getSiteAnalytics, countTodayEvents } from "@/lib/analytics";
+import { getDailyUsageCounts, consumeDailyQuota, secondsUntilUtcMidnight } from "@/lib/usage";
 import type { SiteConfig } from "@/lib/types";
-
-function startOfUtcDay(): string {
-  const now = new Date();
-  return new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
-  ).toISOString();
-}
 
 export async function getSiteUsageToday(siteKey: string): Promise<{
   chatsToday: number;
   syncsToday: number;
 }> {
-  const analytics = await getSiteAnalytics(siteKey);
-  return {
-    chatsToday: countTodayEvents(analytics.events, "chat"),
-    syncsToday: countTodayEvents(analytics.events, "index_sync"),
-  };
+  return getDailyUsageCounts(siteKey);
 }
 
+/** Vérifie sans consommer (admin / overview). */
 export async function checkSiteQuotas(
   site: SiteConfig,
   type: "chat" | "sync"
-): Promise<{ allowed: boolean; reason?: string }> {
+): Promise<{ allowed: boolean; reason?: string; retryAfterSec?: number }> {
   const quotas = site.quotas;
   if (!quotas) return { allowed: true };
 
@@ -30,24 +20,47 @@ export async function checkSiteQuotas(
     type === "chat" ? quotas.maxChatsPerDay : quotas.maxSyncsPerDay;
   if (!max) return { allowed: true };
 
-  const analytics = await getSiteAnalytics(site.siteKey);
-  const dayStart = startOfUtcDay();
-  const todayCount = analytics.events.filter(
-    (event) =>
-      event.timestamp >= dayStart &&
-      event.type === (type === "chat" ? "chat" : "index_sync")
-  ).length;
-
-  if (todayCount >= max) {
+  const usage = await getDailyUsageCounts(site.siteKey);
+  const count = type === "chat" ? usage.chatsToday : usage.syncsToday;
+  if (count >= max) {
     return {
       allowed: false,
       reason:
         type === "chat"
           ? "Quota journalier de conversations atteint"
           : "Quota journalier de synchronisations atteint",
+      retryAfterSec: secondsUntilUtcMidnight(),
     };
   }
+  return { allowed: true };
+}
 
+/**
+ * Réserve une unité de quota (incrément atomique best-effort).
+ * À appeler avant le travail coûteux (chat / sync).
+ */
+export async function consumeSiteQuota(
+  site: SiteConfig,
+  type: "chat" | "sync"
+): Promise<{ allowed: boolean; reason?: string; retryAfterSec?: number }> {
+  const quotas = site.quotas;
+  if (!quotas) return { allowed: true };
+
+  const max =
+    type === "chat" ? quotas.maxChatsPerDay : quotas.maxSyncsPerDay;
+  if (!max) return { allowed: true };
+
+  const result = await consumeDailyQuota(site.siteKey, type, max);
+  if (!result.allowed) {
+    return {
+      allowed: false,
+      reason:
+        type === "chat"
+          ? "Quota journalier de conversations atteint"
+          : "Quota journalier de synchronisations atteint",
+      retryAfterSec: secondsUntilUtcMidnight(),
+    };
+  }
   return { allowed: true };
 }
 

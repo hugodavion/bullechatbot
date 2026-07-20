@@ -363,6 +363,9 @@
       ".bulle-powered { padding: 6px; font-size: 10px; color: var(--bulle-muted); background: var(--bulle-panel); display: flex; align-items: center; justify-content: center; gap: 6px; pointer-events: none; }" +
       ".bulle-powered .bulle-mascot { width: 18px; height: 18px; }" +
       ".bulle-powered strong { color: var(--bulle-accent); font-weight: 600; }" +
+      ".bulle-sync { padding: 0 16px 8px; font-size: 11px; color: var(--bulle-muted); background: var(--bulle-panel); min-height: 16px; }" +
+      ".bulle-sync[data-state='error'] { color: #b45309; }" +
+      ".bulle-sync[data-state='ok'] { color: color-mix(in srgb, var(--bulle-accent) 70%, var(--bulle-muted)); }" +
       ".bulle-toggle:focus-visible, .bulle-send:focus-visible, .bulle-close:focus-visible, .bulle-suggestion:focus-visible { outline: 2px solid var(--bulle-accent); outline-offset: 2px; }" +
       "@media (prefers-reduced-motion: reduce) { .bulle-msg, .bulle-panel-shell, .bulle-toggle { animation: none !important; transition: none !important; } .bulle-typing-dots span { animation: none !important; opacity: .6; } }" +
       "@media (max-width: 480px) { .bulle-panel-shell, .bulle-toggle { right: 16px; bottom: 16px; width: calc(100vw - 32px); } }";
@@ -420,10 +423,15 @@
   powered.innerHTML =
     mascotMark(18) + "<span>Réponses IA · <strong>Bulle</strong></span>";
 
+  var syncStatusEl = el("div", "bulle-sync");
+  syncStatusEl.setAttribute("aria-live", "polite");
+  syncStatusEl.hidden = true;
+
   panel.appendChild(header);
   panel.appendChild(messagesEl);
   panel.appendChild(suggestionsEl);
   panel.appendChild(inputArea);
+  panel.appendChild(syncStatusEl);
   panel.appendChild(powered);
   panelShell.appendChild(panel);
   root.appendChild(panelShell);
@@ -643,9 +651,41 @@
   toggle.addEventListener("click", togglePanel);
   header.querySelector(".bulle-close").addEventListener("click", togglePanel);
 
+  function setSyncStatus(state, text) {
+    if (!text) {
+      syncStatusEl.hidden = true;
+      syncStatusEl.textContent = "";
+      syncStatusEl.removeAttribute("data-state");
+      return;
+    }
+    syncStatusEl.hidden = false;
+    syncStatusEl.dataset.state = state || "";
+    syncStatusEl.textContent = text;
+  }
+
+  var activeChatAbort = null;
+  var CHAT_TIMEOUT_MS = 45000;
+
   function sendMessage() {
     var text = textarea.value.trim();
     if (!text || state.loading) return;
+
+    if (activeChatAbort) {
+      try {
+        activeChatAbort.abort();
+      } catch (e) {
+        // ignore
+      }
+    }
+    var abortController =
+      typeof AbortController !== "undefined" ? new AbortController() : null;
+    activeChatAbort = abortController;
+    var timeoutId = null;
+    if (abortController) {
+      timeoutId = setTimeout(function () {
+        abortController.abort();
+      }, CHAT_TIMEOUT_MS);
+    }
 
     textarea.value = "";
     state.messages.push({ role: "user", content: text });
@@ -666,7 +706,8 @@
           m.role === "assistant" &&
           (m.content.indexOf("Je n'ai pas pu répondre") === 0 ||
             m.content.indexOf("La limite du jour") === 0 ||
-            m.content.indexOf("Trop de messages") === 0)
+            m.content.indexOf("Trop de messages") === 0 ||
+            m.content.indexOf("Délai dépassé") === 0)
         );
       })
       .slice(-12);
@@ -675,7 +716,7 @@
       if (endpointIndex >= chatEndpoints.length) {
         return Promise.reject(new Error("Aucun endpoint disponible"));
       }
-      return fetch(apiUrl(chatEndpoints[endpointIndex]), {
+      var opts = {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -687,7 +728,11 @@
           pageContext: pageContext,
           messages: chatMessages,
         }),
-      }).then(function (res) {
+      };
+      if (abortController) opts.signal = abortController.signal;
+      return fetch(apiUrl(chatEndpoints[endpointIndex]), opts).then(function (
+        res
+      ) {
         if (res.status === 404 && endpointIndex < chatEndpoints.length - 1) {
           return postChat(endpointIndex + 1);
         }
@@ -695,23 +740,50 @@
       });
     }
 
-    function friendlyError(err, status) {
+    function friendlyError(err, status, retryAfterSec) {
       var message = err && err.message ? String(err.message) : "";
+      if (err && err.name === "AbortError") {
+        return "Délai dépassé. Réessayez avec une question plus courte.";
+      }
       if (
         status === 429 &&
         (message.indexOf("Quota") !== -1 || message.indexOf("quota") !== -1)
       ) {
+        if (retryAfterSec && retryAfterSec > 0) {
+          var hours = Math.max(1, Math.ceil(retryAfterSec / 3600));
+          return (
+            "La limite du jour est atteinte. Réessayez dans environ " +
+            hours +
+            " h."
+          );
+        }
         return "La limite du jour est atteinte. Revenez demain, ou contactez le propriétaire du site.";
       }
       if (status === 429) {
+        if (retryAfterSec && retryAfterSec > 0) {
+          return (
+            "Trop de messages d'un coup. Réessayez dans " +
+            retryAfterSec +
+            " s."
+          );
+        }
         return "Trop de messages d'un coup. Attendez une minute et réessayez.";
       }
       return "Je n'ai pas pu répondre pour l'instant. Réessayez dans quelques instants.";
     }
 
+    function clearChatTimeout() {
+      if (timeoutId) clearTimeout(timeoutId);
+      if (activeChatAbort === abortController) activeChatAbort = null;
+    }
+
     postChat(0)
       .then(function (res) {
         if (!res.ok) {
+          var retryAfterHeader = res.headers.get("Retry-After");
+          var retryAfterSec = retryAfterHeader
+            ? parseInt(retryAfterHeader, 10)
+            : 0;
           return res
             .json()
             .catch(function () {
@@ -720,6 +792,9 @@
             .then(function (body) {
               var err = new Error(body.error || "HTTP " + res.status);
               err.status = res.status;
+              err.retryAfterSec = Number.isFinite(retryAfterSec)
+                ? retryAfterSec
+                : 0;
               throw err;
             });
         }
@@ -744,6 +819,7 @@
               assistantText += decoder.decode();
               state.messages[assistantIndex].content = assistantText;
               renderMessages();
+              clearChatTimeout();
               return;
             }
             state.messages[assistantIndex].content = assistantText;
@@ -759,6 +835,7 @@
       })
       .catch(function (err) {
         console.error("[Bulle] chat:", err);
+        clearChatTimeout();
         state.loading = false;
         if (
           state.messages.length > 0 &&
@@ -769,7 +846,7 @@
         }
         state.messages.push({
           role: "assistant",
-          content: friendlyError(err, err.status),
+          content: friendlyError(err, err.status, err.retryAfterSec),
         });
         renderMessages();
       });
@@ -786,13 +863,27 @@
   function syncSiteIndex() {
     var syncKey = "bulle-sync-" + siteKey;
     try {
-      if (sessionStorage.getItem(syncKey)) return;
+      if (sessionStorage.getItem(syncKey)) {
+        setSyncStatus("ok", "Index du site à jour");
+        return;
+      }
       sessionStorage.setItem(syncKey, "1");
     } catch (e) {
       // sessionStorage indisponible
     }
 
-    fetch(apiUrl("index/sync"), {
+    setSyncStatus("pending", "Indexation du site…");
+
+    var syncAbort =
+      typeof AbortController !== "undefined" ? new AbortController() : null;
+    var syncTimeout = null;
+    if (syncAbort) {
+      syncTimeout = setTimeout(function () {
+        syncAbort.abort();
+      }, 25000);
+    }
+
+    var opts = {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -802,7 +893,32 @@
         siteKey: siteKey,
         origin: window.location.origin,
       }),
-    }).catch(function () {});
+    };
+    if (syncAbort) opts.signal = syncAbort.signal;
+
+    fetch(apiUrl("index/sync"), opts)
+      .then(function (res) {
+        if (syncTimeout) clearTimeout(syncTimeout);
+        if (!res.ok) {
+          if (res.status === 429) {
+            setSyncStatus("error", "Indexation reportée (limite atteinte)");
+            return;
+          }
+          setSyncStatus("error", "Indexation indisponible pour le moment");
+          return;
+        }
+        return res.json().then(function (body) {
+          if (body && (body.status === "fresh" || body.indexed)) {
+            setSyncStatus("ok", "Index du site à jour");
+          } else {
+            setSyncStatus("ok", "Index du site synchronisé");
+          }
+        });
+      })
+      .catch(function () {
+        if (syncTimeout) clearTimeout(syncTimeout);
+        setSyncStatus("error", "Indexation échouée (réponses possibles quand même)");
+      });
   }
 
   syncSiteIndex();

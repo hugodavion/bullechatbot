@@ -2,7 +2,7 @@ import { trackIndexSync } from "@/lib/analytics";
 import { getIndexStatus, indexSite } from "@/lib/index/service";
 import { extractHost } from "@/lib/index/store";
 import { trackOpsError } from "@/lib/ops-errors";
-import { checkSiteQuotas } from "@/lib/quotas";
+import { consumeSiteQuota } from "@/lib/quotas";
 import {
   jsonWithCors,
   optionsResponse,
@@ -74,7 +74,15 @@ export async function POST(req: Request) {
       return rateLimitResponse(origin, rateLimit.retryAfterSec ?? 300, true);
     }
 
-    const quota = await checkSiteQuotas(site, "sync");
+    const status = await getIndexStatus(siteKey, crawlOrigin);
+    if (status.indexed && !status.stale && !parsed.data.force) {
+      return jsonWithCors(
+        { status: "fresh", ...status },
+        { origin, allowed: true }
+      );
+    }
+
+    const quota = await consumeSiteQuota(site, "sync");
     if (!quota.allowed) {
       void trackOpsError(siteKey, {
         route: "index_sync",
@@ -84,15 +92,14 @@ export async function POST(req: Request) {
       });
       return jsonWithCors(
         { error: quota.reason ?? "Quota atteint" },
-        { status: 429, origin, allowed: true }
-      );
-    }
-
-    const status = await getIndexStatus(siteKey, crawlOrigin);
-    if (status.indexed && !status.stale && !parsed.data.force) {
-      return jsonWithCors(
-        { status: "fresh", ...status },
-        { origin, allowed: true }
+        {
+          status: 429,
+          origin,
+          allowed: true,
+          headers: {
+            "Retry-After": String(quota.retryAfterSec ?? 3600),
+          },
+        }
       );
     }
 

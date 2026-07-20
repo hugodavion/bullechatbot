@@ -133,7 +133,7 @@ export async function searchSiteKnowledge(
   const indexKey = getIndexKey(siteKey, pageUrl);
   const index = await loadIndex(indexKey);
   if (!index || index.chunks.length === 0) return [];
-  return searchChunks(index.chunks, query, 6);
+  return searchChunks(index.chunks, query, 6, { pageUrl });
 }
 
 export async function reindexNextSite(): Promise<{
