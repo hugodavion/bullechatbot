@@ -28,7 +28,7 @@ Bulle tourne sur le **port 3001** en local pour éviter le conflit avec bulleton
 | Mistral | oui | Réponses IA + embeddings |
 | Upstash Redis | non | Rate limit minute partagé entre instances (optionnel) |
 
-Sans Upstash, le rate limit court terme tourne en mémoire par instance. Les quotas journaliers (50 chats, 3 syncs) restent centralisés dans Blob.
+Sans Upstash, le rate limit court terme (chat, sync, connexion admin) tourne en mémoire par instance — suffisant en trafic normal, mais non partagé entre plusieurs instances Vercel simultanées. Avec Upstash configuré, les trois limiteurs basculent automatiquement en mode distribué (Redis, fenêtre glissante). Les quotas journaliers (50 chats, 3 syncs par site) restent centralisés dans Blob dans tous les cas — c'est la barrière principale contre les coûts IA incontrôlés.
 
 ## Démarrage rapide
 
@@ -144,8 +144,14 @@ Générer une clé : `npm run generate-site-key`
 | `BULLE_CRAWL_MAX_PAGES` | Limite de pages crawlées (défaut : 30) |
 | `BULLE_DEFAULT_MAX_CHATS_PER_DAY` | Quota chats / jour des nouveaux sites (défaut : 50) |
 | `BULLE_DEFAULT_MAX_SYNCS_PER_DAY` | Quota syncs / jour des nouveaux sites (défaut : 3) |
-| `UPSTASH_REDIS_REST_URL` | Rate limit distribué (optionnel) |
-| `UPSTASH_REDIS_REST_TOKEN` | Rate limit distribué (optionnel) |
+| `BULLE_MAX_OUTPUT_TOKENS` | Longueur max d'une réponse IA générée, coupe-circuit coût (défaut : 800) |
+| `BULLE_MAX_MESSAGE_LENGTH` | Longueur max d'un message utilisateur (défaut : 2000) |
+| `BULLE_MAX_CHAT_MESSAGES` | Nombre max de messages envoyés par requête chat (défaut : 20) |
+| `BULLE_CHAT_RATE_LIMIT` / `BULLE_CHAT_RATE_WINDOW_MS` | Requêtes chat par IP et par fenêtre (défaut : 30 / 60000 ms) |
+| `BULLE_SYNC_RATE_LIMIT` / `BULLE_SYNC_RATE_WINDOW_MS` | Requêtes de synchronisation par IP et par fenêtre (défaut : 5 / 3600000 ms) |
+| `BULLE_ADMIN_LOGIN_RATE_LIMIT` / `BULLE_ADMIN_LOGIN_RATE_WINDOW_MS` | Tentatives de connexion admin par IP et par fenêtre (défaut : 5 / 900000 ms) |
+| `UPSTASH_REDIS_REST_URL` | Rate limit distribué entre instances Vercel (optionnel, recommandé en prod à fort trafic) |
+| `UPSTASH_REDIS_REST_TOKEN` | Token Upstash associé |
 
 ## Scripts
 

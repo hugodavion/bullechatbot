@@ -20,12 +20,25 @@ export const LIMITS = {
     process.env.BULLE_SYNC_RATE_WINDOW_MS ?? "3600000",
     10
   ),
+  adminLoginRateLimit: parseInt(
+    process.env.BULLE_ADMIN_LOGIN_RATE_LIMIT ?? "5",
+    10
+  ),
+  adminLoginRateWindowMs: parseInt(
+    process.env.BULLE_ADMIN_LOGIN_RATE_WINDOW_MS ?? "900000",
+    10
+  ),
   defaultMaxChatsPerDay: parseInt(
     process.env.BULLE_DEFAULT_MAX_CHATS_PER_DAY ?? "50",
     10
   ),
   defaultMaxSyncsPerDay: parseInt(
     process.env.BULLE_DEFAULT_MAX_SYNCS_PER_DAY ?? "3",
+    10
+  ),
+  // Coupe-circuit coût : longueur max d'une réponse IA générée (tokens).
+  maxOutputTokens: parseInt(
+    process.env.BULLE_MAX_OUTPUT_TOKENS ?? "800",
     10
   ),
 } as const;

@@ -3,18 +3,21 @@ import {
   createAdminSessionToken,
   validateAdminPassword,
 } from "@/lib/auth";
-import { checkRateLimit, getRequestClientId } from "@/lib/rate-limit";
+import { checkAdminLoginRateLimit, getRequestClientId } from "@/lib/rate-limit";
 import { adminLoginSchema } from "@/lib/validation";
 import { NextResponse } from "next/server";
 
 export async function POST(req: Request) {
   try {
     const clientId = getRequestClientId(req, "admin-login");
-    const rate = checkRateLimit(`admin:${clientId}`, 5, 15 * 60 * 1000);
+    const rate = await checkAdminLoginRateLimit(clientId);
     if (!rate.allowed) {
       return NextResponse.json(
         { error: "Trop de tentatives. Réessayez plus tard." },
-        { status: 429 }
+        {
+          status: 429,
+          headers: { "Retry-After": String(rate.retryAfterSec ?? 900) },
+        }
       );
     }
 

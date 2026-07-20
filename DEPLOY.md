@@ -53,20 +53,28 @@ Aucun autre service n'est requis.
 |---|---|---|
 | `BULLE_DEFAULT_MAX_CHATS_PER_DAY` | `50` | quota chats / jour pour les nouveaux sites |
 | `BULLE_DEFAULT_MAX_SYNCS_PER_DAY` | `3` | quota syncs / jour pour les nouveaux sites |
-| `BULLE_CHAT_RATE_LIMIT` | `30` | requêtes chat / min / IP |
-| `BULLE_SYNC_RATE_LIMIT` | `5` | syncs / h / IP |
+| `BULLE_MAX_OUTPUT_TOKENS` | `800` | longueur max d'une réponse IA (coupe-circuit coût) |
+| `BULLE_MAX_MESSAGE_LENGTH` | `2000` | longueur max d'un message utilisateur |
+| `BULLE_MAX_CHAT_MESSAGES` | `20` | nombre max de messages par requête chat |
+| `BULLE_CHAT_RATE_LIMIT` / `BULLE_CHAT_RATE_WINDOW_MS` | `30` / `60000` | requêtes chat / IP / fenêtre (ms) |
+| `BULLE_SYNC_RATE_LIMIT` / `BULLE_SYNC_RATE_WINDOW_MS` | `5` / `3600000` | syncs / IP / fenêtre (ms) |
+| `BULLE_ADMIN_LOGIN_RATE_LIMIT` / `BULLE_ADMIN_LOGIN_RATE_WINDOW_MS` | `5` / `900000` | tentatives de connexion admin / IP / fenêtre (ms) |
 | `UPSTASH_REDIS_REST_URL` | — | rate limit distribué entre instances |
 | `UPSTASH_REDIS_REST_TOKEN` | — | token Upstash |
 
-## Rate limiting
+## Rate limiting et coûts IA
 
-Par défaut, Bulle limite les abus **en mémoire par instance** serverless (30 chats/min, 5 syncs/h par IP) et applique des **quotas journaliers centralisés** dans Blob (50 chats, 3 syncs par site).
+Bulle empile trois protections, actives par défaut :
 
-Les quotas journaliers sont la barrière principale. Le rate limit minute protège contre les rafales.
+1. **Rate limit court terme** (chat, sync, connexion admin) : en mémoire par instance serverless sans Upstash (30 chats/min, 5 syncs/h, 5 tentatives admin/15 min, par IP), ou en Redis partagé entre toutes les instances Vercel avec Upstash. Protège contre les rafales et le bruteforce admin.
+2. **Quotas journaliers centralisés** dans Blob (50 chats, 3 syncs par site par défaut, configurables par site). C'est la barrière principale contre une facture IA qui dérape : une fois le quota atteint, l'API répond `429` avec un message clair (`Quota journalier de conversations atteint`) jusqu'au lendemain UTC.
+3. **Longueur max de réponse** (`BULLE_MAX_OUTPUT_TOKENS`, 800 tokens par défaut) : coupe la génération même si un prompt abusif tente de faire produire une réponse anormalement longue.
+
+Les trois sont indépendantes de la présence d'Upstash : sans Upstash, seul le rate limit court terme repasse en mémoire (non partagé entre instances) — les quotas journaliers et le plafond de tokens restent pleinement actifs.
 
 ### Upstash (optionnel)
 
-À configurer uniquement si le trafic devient significatif et que le rate limit minute doit être partagé entre toutes les instances Vercel :
+À configurer si le trafic devient significatif et que le rate limit court terme doit être partagé entre toutes les instances Vercel (chat, sync **et** connexion admin) :
 
 1. Créer une base Redis sur [upstash.com](https://upstash.com) (région proche de `cdg1`)
 2. Ajouter `UPSTASH_REDIS_REST_URL` et `UPSTASH_REDIS_REST_TOKEN` sur Vercel
