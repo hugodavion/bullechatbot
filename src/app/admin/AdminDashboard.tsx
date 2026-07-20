@@ -153,6 +153,22 @@ async function adminFetch(
   });
 }
 
+interface ConversationLogEntry {
+  role: string;
+  content: string;
+  at: string;
+}
+
+interface ConversationLog {
+  siteKey: string;
+  sessionId: string;
+  host?: string;
+  pageUrl?: string;
+  entries: ConversationLogEntry[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export function AdminDashboard() {
   const [loggedIn, setLoggedIn] = useState(false);
   const [secret, setSecret] = useState("");
@@ -165,6 +181,11 @@ export function AdminDashboard() {
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<EditForm>(defaultEdit);
   const [platform, setPlatform] = useState<PlatformInfo | null>(null);
+  const [logsSiteKey, setLogsSiteKey] = useState<string | null>(null);
+  const [conversationLogs, setConversationLogs] = useState<ConversationLog[]>(
+    []
+  );
+  const [logsLoading, setLogsLoading] = useState(false);
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -373,10 +394,39 @@ export function AdminDashboard() {
         body: JSON.stringify({ siteKey }),
       });
       if (!res.ok) throw new Error();
+      if (logsSiteKey === siteKey) {
+        setConversationLogs([]);
+      }
       alert("Logs supprimés.");
     } catch {
       setError("Impossible de purger les logs.");
     } finally {
+      setActionLoading(null);
+    }
+  }
+
+  async function handleViewLogs(siteKey: string) {
+    if (logsSiteKey === siteKey) {
+      setLogsSiteKey(null);
+      setConversationLogs([]);
+      return;
+    }
+    setLogsLoading(true);
+    setLogsSiteKey(siteKey);
+    setActionLoading(`logs-${siteKey}`);
+    try {
+      const res = await adminFetch(
+        `/api/admin/logs?siteKey=${encodeURIComponent(siteKey)}`
+      );
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      setConversationLogs(data.logs ?? []);
+    } catch {
+      setError("Impossible de charger les conversations.");
+      setLogsSiteKey(null);
+      setConversationLogs([]);
+    } finally {
+      setLogsLoading(false);
       setActionLoading(null);
     }
   }
@@ -722,6 +772,13 @@ export function AdminDashboard() {
                 Nouvelle clé
               </button>
               <button
+                onClick={() => handleViewLogs(site.siteKey)}
+                disabled={actionLoading === `logs-${site.siteKey}` || logsLoading}
+                className="rounded-lg border px-3 py-1.5 text-sm disabled:opacity-50"
+              >
+                {logsSiteKey === site.siteKey ? "Masquer logs" : "Conversations"}
+              </button>
+              <button
                 onClick={() => handlePurgeLogs(site.siteKey)}
                 disabled={actionLoading === `purge-${site.siteKey}`}
                 className="rounded-lg border px-3 py-1.5 text-sm disabled:opacity-50"
@@ -736,6 +793,48 @@ export function AdminDashboard() {
                 Supprimer
               </button>
             </div>
+            {logsSiteKey === site.siteKey && (
+              <div className="mt-4 max-h-80 space-y-3 overflow-y-auto rounded-lg border border-[var(--border)] bg-slate-50 p-3 text-xs">
+                {logsLoading && (
+                  <p className="text-[var(--muted)]">Chargement…</p>
+                )}
+                {!logsLoading && conversationLogs.length === 0 && (
+                  <p className="text-[var(--muted)]">
+                    Aucune conversation journalisée.
+                  </p>
+                )}
+                {conversationLogs.map((log) => (
+                  <details
+                    key={log.sessionId}
+                    className="rounded-md border border-[var(--border)] bg-white p-2"
+                  >
+                    <summary className="cursor-pointer text-[var(--muted)]">
+                      {formatWhen(log.updatedAt)} · {log.entries.length} msg ·{" "}
+                      <span className="font-mono">
+                        {log.sessionId.slice(0, 18)}
+                      </span>
+                      {log.pageUrl ? ` · ${log.pageUrl}` : ""}
+                    </summary>
+                    <ul className="mt-2 space-y-2">
+                      {log.entries.map((entry, idx) => (
+                        <li key={`${log.sessionId}-${idx}`}>
+                          <span className="font-medium text-slate-700">
+                            {entry.role}
+                          </span>
+                          {" · "}
+                          <span className="text-[var(--muted)]">
+                            {formatWhen(entry.at)}
+                          </span>
+                          <p className="mt-1 whitespace-pre-wrap text-slate-800">
+                            {entry.content}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ))}
+              </div>
+            )}
           </article>
         ))}
       </div>

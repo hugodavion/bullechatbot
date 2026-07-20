@@ -150,8 +150,9 @@ Générer une clé : `npm run generate-site-key`
 | `BULLE_CHAT_RATE_LIMIT` / `BULLE_CHAT_RATE_WINDOW_MS` | Requêtes chat par IP et par fenêtre (défaut : 30 / 60000 ms) |
 | `BULLE_SYNC_RATE_LIMIT` / `BULLE_SYNC_RATE_WINDOW_MS` | Requêtes de synchronisation par IP et par fenêtre (défaut : 5 / 3600000 ms) |
 | `BULLE_ADMIN_LOGIN_RATE_LIMIT` / `BULLE_ADMIN_LOGIN_RATE_WINDOW_MS` | Tentatives de connexion admin par IP et par fenêtre (défaut : 5 / 900000 ms) |
-| `UPSTASH_REDIS_REST_URL` | Rate limit distribué entre instances Vercel (optionnel, recommandé en prod à fort trafic) |
+| `UPSTASH_REDIS_REST_URL` | Rate limit / locks / quotas distribués entre instances Vercel (optionnel, recommandé en prod) |
 | `UPSTASH_REDIS_REST_TOKEN` | Token Upstash associé |
+| `BULLE_WEBHOOK_SECRET` | Secret HMAC des webhooks (`X-Bulle-Signature: v1=…`) ; sinon `BULLE_ADMIN_SECRET` |
 
 ## Scripts
 

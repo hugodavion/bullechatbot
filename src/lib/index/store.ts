@@ -1,15 +1,20 @@
 import { mkdir, readFile, writeFile } from "fs/promises";
 import path from "path";
-import { del } from "@vercel/blob";
+import { del, list } from "@vercel/blob";
 import type { SiteIndex } from "@/lib/types";
 import {
   canUseBlobStorage,
   readBlobJson,
   writeBlobJson,
 } from "@/lib/storage/blob-access";
+import {
+  acquireIndexLock,
+  releaseIndexLock,
+} from "@/lib/index/locks";
 
 const memoryCache = new Map<string, SiteIndex>();
-const indexLocks = new Set<string>();
+
+export { acquireIndexLock, releaseIndexLock };
 
 export function extractHost(url?: string | null): string | null {
   if (!url) return null;
@@ -53,16 +58,6 @@ async function loadLocal(indexKey: string): Promise<SiteIndex | null> {
   } catch {
     return null;
   }
-}
-
-export async function acquireIndexLock(indexKey: string): Promise<boolean> {
-  if (indexLocks.has(indexKey)) return false;
-  indexLocks.add(indexKey);
-  return true;
-}
-
-export function releaseIndexLock(indexKey: string): void {
-  indexLocks.delete(indexKey);
 }
 
 export async function saveIndex(
@@ -114,4 +109,33 @@ export async function deleteIndex(indexKey: string): Promise<void> {
       // ignore
     }
   }
+}
+
+/** Supprime tous les index d'un site (toutes les clés host). */
+export async function deleteIndexesForSite(siteKey: string): Promise<number> {
+  let deleted = 0;
+
+  for (const key of [...memoryCache.keys()]) {
+    if (key === siteKey || key.startsWith(`${siteKey}__`)) {
+      memoryCache.delete(key);
+    }
+  }
+
+  if (canUseBlobStorage()) {
+    try {
+      const { blobs } = await list({ prefix: `bulle-index/${siteKey}` });
+      for (const blob of blobs) {
+        try {
+          await del(blob.url);
+          deleted += 1;
+        } catch {
+          // ignore
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  return deleted;
 }

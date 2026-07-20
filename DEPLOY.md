@@ -59,8 +59,9 @@ Aucun autre service n'est requis.
 | `BULLE_CHAT_RATE_LIMIT` / `BULLE_CHAT_RATE_WINDOW_MS` | `30` / `60000` | requêtes chat / IP / fenêtre (ms) |
 | `BULLE_SYNC_RATE_LIMIT` / `BULLE_SYNC_RATE_WINDOW_MS` | `5` / `3600000` | syncs / IP / fenêtre (ms) |
 | `BULLE_ADMIN_LOGIN_RATE_LIMIT` / `BULLE_ADMIN_LOGIN_RATE_WINDOW_MS` | `5` / `900000` | tentatives de connexion admin / IP / fenêtre (ms) |
-| `UPSTASH_REDIS_REST_URL` | — | rate limit distribué entre instances |
+| `UPSTASH_REDIS_REST_URL` | — | rate limit + locks d'index + quotas distribués |
 | `UPSTASH_REDIS_REST_TOKEN` | — | token Upstash |
+| `BULLE_WEBHOOK_SECRET` | — | signature HMAC des webhooks (`X-Bulle-Signature`) ; défaut = `BULLE_ADMIN_SECRET` |
 
 ## Rate limiting et coûts IA
 

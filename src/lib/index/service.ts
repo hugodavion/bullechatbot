@@ -89,7 +89,7 @@ export async function indexSite(
 
   const indexKey = getIndexKey(siteKey, baseUrl);
 
-  if (!acquireIndexLock(indexKey)) {
+  if (!(await acquireIndexLock(indexKey))) {
     const existing = await loadIndex(indexKey);
     if (existing) return existing;
     throw new Error("Indexation déjà en cours pour ce site");
@@ -121,7 +121,7 @@ export async function indexSite(
     await saveIndex(indexKey, index);
     return index;
   } finally {
-    releaseIndexLock(indexKey);
+    await releaseIndexLock(indexKey);
   }
 }
 
