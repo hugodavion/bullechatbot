@@ -16,7 +16,7 @@ import {
 } from "@/lib/index/service";
 import { extractHost } from "@/lib/index/store";
 import { trackOpsError } from "@/lib/ops-errors";
-import { checkSiteQuotas } from "@/lib/quotas";
+import { consumeSiteQuota } from "@/lib/quotas";
 import {
   checkChatRateLimit,
   getRequestClientId,
@@ -90,7 +90,7 @@ export async function POST(req: Request) {
       return rateLimitResponse(origin, rateLimit.retryAfterSec ?? 60, true);
     }
 
-    const quota = await checkSiteQuotas(site, "chat");
+    const quota = await consumeSiteQuota(site, "chat");
     if (!quota.allowed) {
       void trackOpsError(siteKey, {
         route: "chat",
@@ -100,7 +100,14 @@ export async function POST(req: Request) {
       });
       return jsonWithCors(
         { error: quota.reason ?? "Quota atteint" },
-        { status: 429, origin, allowed: true }
+        {
+          status: 429,
+          origin,
+          allowed: true,
+          headers: {
+            "Retry-After": String(quota.retryAfterSec ?? 3600),
+          },
+        }
       );
     }
 
