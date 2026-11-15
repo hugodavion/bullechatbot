@@ -5,7 +5,7 @@ Assistant IA embarquable pour sites web — widget JS + API Next.js.
 | | |
 |---|---|
 | **URL production** | https://bullechatbot.vercel.app |
-| **Dépôt GitHub** | [github.com/dariohd/BulleChatBot](https://github.com/dariohd/BulleChatBot) |
+| **Dépôt GitHub** | [github.com/quy-lin/bullechatbot](https://github.com/quy-lin/bullechatbot) |
 | **Notes techniques** | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | **Intégration client** | [docs/INTEGRATION.md](docs/INTEGRATION.md) |
 
