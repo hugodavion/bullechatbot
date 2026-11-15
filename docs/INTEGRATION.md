@@ -41,7 +41,7 @@ Snippet (sans `data-api`, le widget utilise `/api/bulle` sur le même domaine) :
 ></script>
 ```
 
-Référence : portfolio [hugodavion](https://hugodavion.vercel.app) (`vercel.json` + `data-proxy="same-origin"`).
+Référence : [Bulle ton site](https://www.bulletonsite.com) (`vercel.json` + `data-proxy="same-origin"`).
 
 ## Next.js (App Router)
 
