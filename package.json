@@ -9,6 +9,7 @@
     "start": "next start -p 3001",
     "lint": "next lint",
     "test": "tsx --test tests/*.test.ts",
+    "test:e2e": "playwright test",
     "generate-site-key": "node scripts/generate-site-key.mjs",
     "apply:instructions": "node scripts/apply-site-instructions.mjs"
   },
@@ -26,6 +27,7 @@
     "zod": "^3.24.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.0.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
