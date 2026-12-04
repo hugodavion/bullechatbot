@@ -1,5 +1,7 @@
 # Bulle
 
+[![CI](https://github.com/hugodavion/bullechatbot/actions/workflows/ci.yml/badge.svg)](https://github.com/hugodavion/bullechatbot/actions/workflows/ci.yml)
+
 Assistant IA embarquable pour sites web — widget JS + API Next.js.
 
 | | |
