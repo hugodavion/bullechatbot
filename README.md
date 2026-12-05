@@ -171,3 +171,7 @@ npm run test     # tests unitaires
 ## Contact
 
 - Hugo Davion — [bulletonsite.com](https://bulletonsite.com)
+
+## Licence
+
+[GNU AGPL-3.0](LICENSE) — © 2026 Hugo Davion.
