@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("landing page renders with security headers and no runtime errors", async ({
+test("landing page renders with security headers, playground and no runtime errors", async ({
   page,
 }) => {
   const pageErrors: Error[] = [];
@@ -17,8 +17,33 @@ test("landing page renders with security headers and no runtime errors", async (
   await expect(
     page.getByRole("heading", { name: "Bulle", exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Administration" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Administration" }).first(),
+  ).toBeVisible();
+
+  // Interactive playground updates snippet and preview live
+  await page.getByRole("button", { name: "Couleur Émeraude" }).click();
+  await expect(page.locator("pre code").first()).toContainText(
+    'data-primary-color="#0f766e"',
+  );
+
+  const welcomeInput = page.locator("#bulle-welcome-input");
+  await welcomeInput.fill("Salut ! Besoin d'aide ?");
+  await expect(page.getByText("Salut ! Besoin d'aide ?")).toBeVisible();
+
   expect(pageErrors).toEqual([]);
+});
+
+test("health endpoint returns ok status without leaking secrets", async ({
+  request,
+}) => {
+  const response = await request.get("/api/health");
+  expect(response.status()).toBe(200);
+  const body = await response.json();
+  expect(body.status).toBe("ok");
+  expect(body.service).toBe("bulle-chatbot");
+  expect(body.checks.adminAuthConfigured).toBe(true);
+  expect(JSON.stringify(body)).not.toContain("e2e-test-admin-secret");
 });
 
 test("embeddable widget script is served with open CORS", async ({ request }) => {
