@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/hugodavion/bullechatbot/actions/workflows/ci.yml/badge.svg)](https://github.com/hugodavion/bullechatbot/actions/workflows/ci.yml)
 
+![bullechatbot.vercel.app](docs/screenshot.png)
+
 Assistant IA embarquable pour sites web — widget JS + API Next.js.
 
 | | |
