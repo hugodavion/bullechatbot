@@ -345,6 +345,14 @@
       ".bulle-msg.assistant .bulle-list li { margin: 4px 0; }" +
       ".bulle-msg.assistant strong { font-weight: 600; }" +
       ".bulle-msg.typing { color: var(--bulle-muted); display: flex; align-items: center; gap: 6px; background: transparent; border: none; }" +
+      ".bulle-sources { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--bulle-border); }" +
+      ".bulle-source-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 3px 8px; border-radius: 999px; background: rgba(37, 99, 235, 0.08); color: var(--bulle-accent); text-decoration: none !important; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }" +
+      ".bulle-source-chip:hover { background: rgba(37, 99, 235, 0.16); }" +
+      ".bulle-feedback { display: flex; align-items: center; gap: 6px; margin-top: 6px; }" +
+      ".bulle-fb-btn { border: 1px solid var(--bulle-border); background: transparent; color: var(--bulle-muted); border-radius: 999px; font-size: 12px; padding: 2px 8px; cursor: pointer; line-height: 1.4; transition: all .15s ease; }" +
+      ".bulle-fb-btn:hover { border-color: var(--bulle-accent); color: var(--bulle-accent); }" +
+      ".bulle-fb-btn.is-active { background: var(--bulle-accent); border-color: var(--bulle-accent); color: #fff; }" +
+      ".bulle-fb-btn:disabled { opacity: .65; cursor: default; }" +
       ".bulle-typing-dots { display: inline-flex; gap: 4px; }" +
       ".bulle-typing-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--bulle-muted); animation: bulle-dot 1.2s infinite ease-in-out; }" +
       ".bulle-typing-dots span:nth-child(2) { animation-delay: .15s; }" +
@@ -564,10 +572,86 @@
     return node;
   }
 
+  function decodeSourcesHeader(raw) {
+    if (!raw) return [];
+    try {
+      var binary = atob(raw);
+      var bytes = new Uint8Array(binary.length);
+      for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      var json = new TextDecoder().decode(bytes);
+      var parsed = JSON.parse(json);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter(function (s) {
+        return s && typeof s.title === "string" && typeof s.url === "string" && /^https?:\/\//i.test(s.url);
+      });
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function sendFeedback(msg, rating) {
+    if (!msg || msg.feedback) return;
+    msg.feedback = rating;
+    renderMessages();
+    fetch(apiUrl("feedback"), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Bulle-Site-Key": siteKey,
+      },
+      body: JSON.stringify({
+        siteKey: siteKey,
+        sessionId: sessionId,
+        rating: rating,
+        pageUrl: window.location.href.slice(0, 2048),
+        messagePreview: String(msg.content || "").slice(0, 200),
+      }),
+    }).catch(function () {
+      // ignore feedback network errors
+    });
+  }
+
   function renderMessages() {
     messagesEl.innerHTML = "";
-    state.messages.forEach(function (msg) {
-      messagesEl.appendChild(el("div", "bulle-msg " + msg.role, formatMessage(msg.content)));
+    state.messages.forEach(function (msg, idx) {
+      var bubble = el("div", "bulle-msg " + msg.role, formatMessage(msg.content));
+      if (msg.role === "assistant" && Array.isArray(msg.sources) && msg.sources.length > 0) {
+        var sourcesWrap = el("div", "bulle-sources");
+        msg.sources.forEach(function (src) {
+          var a = document.createElement("a");
+          a.className = "bulle-source-chip";
+          a.href = src.url;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.textContent = "Source : " + src.title;
+          sourcesWrap.appendChild(a);
+        });
+        bubble.appendChild(sourcesWrap);
+      }
+      var isReply = msg.role === "assistant" && idx > 0 && !msg.streaming && !msg.isError && msg.content;
+      if (isReply) {
+        var fb = el("div", "bulle-feedback");
+        var upBtn = document.createElement("button");
+        upBtn.type = "button";
+        upBtn.className = "bulle-fb-btn" + (msg.feedback === "up" ? " is-active" : "");
+        upBtn.setAttribute("aria-label", "Réponse utile");
+        upBtn.textContent = "👍";
+        upBtn.disabled = Boolean(msg.feedback);
+        upBtn.addEventListener("click", function () { sendFeedback(msg, "up"); });
+
+        var downBtn = document.createElement("button");
+        downBtn.type = "button";
+        downBtn.className = "bulle-fb-btn" + (msg.feedback === "down" ? " is-active" : "");
+        downBtn.setAttribute("aria-label", "Réponse inutile");
+        downBtn.textContent = "👎";
+        downBtn.disabled = Boolean(msg.feedback);
+        downBtn.addEventListener("click", function () { sendFeedback(msg, "down"); });
+
+        fb.appendChild(upBtn);
+        fb.appendChild(downBtn);
+        bubble.appendChild(fb);
+      }
+      messagesEl.appendChild(bubble);
     });
     if (state.loading) {
       messagesEl.appendChild(createTypingNode());
@@ -803,8 +887,14 @@
         var reader = res.body.getReader();
         var decoder = new TextDecoder();
         var assistantText = "";
+        var responseSources = decodeSourcesHeader(res.headers.get("X-Bulle-Sources"));
 
-        state.messages.push({ role: "assistant", content: "" });
+        state.messages.push({
+          role: "assistant",
+          content: "",
+          sources: responseSources,
+          streaming: true,
+        });
         state.loading = false;
         var assistantIndex = state.messages.length - 1;
 
@@ -818,6 +908,7 @@
             if (result.done) {
               assistantText += decoder.decode();
               state.messages[assistantIndex].content = assistantText;
+              state.messages[assistantIndex].streaming = false;
               renderMessages();
               clearChatTimeout();
               return;
@@ -847,6 +938,7 @@
         state.messages.push({
           role: "assistant",
           content: friendlyError(err, err.status, err.retryAfterSec),
+          isError: true,
         });
         renderMessages();
       });
@@ -944,4 +1036,16 @@
     .catch(function () {
       applyTheme(resolveTheme());
     });
+  window.Bulle = {
+    open: function () {
+      if (!state.open) togglePanel();
+    },
+    ask: function (question) {
+      if (!state.open) togglePanel();
+      if (question && typeof question === "string") {
+        textarea.value = question;
+        sendMessage();
+      }
+    },
+  };
 })();

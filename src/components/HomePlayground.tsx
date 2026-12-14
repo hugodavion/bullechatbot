@@ -183,9 +183,28 @@ export function HomePlayground({
   );
 }
 
+declare global {
+  interface Window {
+    Bulle?: {
+      open: () => void;
+      ask: (question: string) => void;
+    };
+  }
+}
+
+const DEMO_PROMPTS = [
+  "Comment fonctionne le RAG hybride ?",
+  "Comment intégrer Bulle sur mon site ?",
+  "Quelles protections contre les abus existent ?",
+] as const;
+
 /** Hero button that opens the real floating Bulle widget on the page. */
 export function TryWidgetButton() {
   function openWidget() {
+    if (window.Bulle?.open) {
+      window.Bulle.open();
+      return;
+    }
     const directToggle = document.querySelector<HTMLButtonElement>(
       ".bulle-toggle"
     );
@@ -193,7 +212,6 @@ export function TryWidgetButton() {
       directToggle.click();
       return;
     }
-    // Check inside any ShadowRoot host created by the widget script
     for (const el of Array.from(document.querySelectorAll("*"))) {
       if (el.shadowRoot) {
         const btn =
@@ -205,7 +223,7 @@ export function TryWidgetButton() {
       }
     }
     document
-      .getElementById("integration")
+      .getElementById("playground")
       ?.scrollIntoView({ behavior: "smooth" });
   }
 
@@ -217,5 +235,36 @@ export function TryWidgetButton() {
     >
       Essayer Bulle en direct
     </button>
+  );
+}
+
+/** One-click demo questions in the hero that open the live widget and ask immediately. */
+export function DemoPromptChips() {
+  function askDemo(question: string) {
+    if (window.Bulle?.ask) {
+      window.Bulle.ask(question);
+      return;
+    }
+    document
+      .getElementById("playground")
+      ?.scrollIntoView({ behavior: "smooth" });
+  }
+
+  return (
+    <div className="mt-5 flex flex-wrap items-center gap-2">
+      <span className="text-xs font-medium text-[var(--muted)]">
+        Tester en 1 clic :
+      </span>
+      {DEMO_PROMPTS.map((q) => (
+        <button
+          key={q}
+          type="button"
+          onClick={() => askDemo(q)}
+          className="cursor-pointer rounded-full border border-blue-200/80 bg-white/90 px-3 py-1 text-xs font-medium text-slate-700 transition hover:border-blue-400 hover:text-[var(--accent)]"
+        >
+          {q}
+        </button>
+      ))}
+    </div>
   );
 }

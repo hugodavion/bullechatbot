@@ -88,3 +88,18 @@ export const adminLoginSchema = z.object({
 export const purgeLogsSchema = z.object({
   siteKey: z.string().min(8).max(128),
 });
+
+export const feedbackRequestSchema = z.object({
+  siteKey: z.string().min(8).max(128).optional(),
+  sessionId: z.string().min(4).max(128).optional(),
+  rating: z.enum(["up", "down"]),
+  pageUrl: z.string().max(2048).optional(),
+  messagePreview: z.string().max(300).optional(),
+});
+
+export const adminInspectRagSchema = z.object({
+  siteKey: z.string().min(8).max(128),
+  query: z.string().min(1).max(500),
+  pageUrl: z.string().max(2048).optional(),
+  limit: z.number().int().min(1).max(12).optional(),
+});

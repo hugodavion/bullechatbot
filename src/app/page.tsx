@@ -5,7 +5,11 @@ import {
   getDemoSiteKey,
   getWidgetScriptPath,
 } from "@/lib/demo";
-import { HomePlayground, TryWidgetButton } from "@/components/HomePlayground";
+import {
+  DemoPromptChips,
+  HomePlayground,
+  TryWidgetButton,
+} from "@/components/HomePlayground";
 
 const baseUrl = getBullePublicUrl();
 
@@ -124,6 +128,7 @@ export default async function Home() {
                 Configurer &amp; copier le snippet
               </a>
             </div>
+            <DemoPromptChips />
           </div>
 
           <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -281,7 +286,6 @@ Authorization: Bearer <BULLE_ADMIN_SECRET>
       <Script
         src={widgetPath}
         data-site-key={siteKey}
-        data-api={baseUrl}
         strategy="lazyOnload"
       />
     </main>

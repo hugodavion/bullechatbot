@@ -22,6 +22,7 @@ import {
   getRequestClientId,
 } from "@/lib/rate-limit";
 import { getSiteByKey, isDomainAllowed } from "@/lib/sites";
+import { encodeSourcesHeader, extractResponseSources } from "@/lib/sources";
 import { dispatchWebhook } from "@/lib/webhooks";
 import { chatRequestSchema } from "@/lib/validation";
 
@@ -39,6 +40,7 @@ export async function OPTIONS(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const startedAt = Date.now();
   const origin = req.headers.get("origin");
   let siteKey = "";
 
@@ -138,24 +140,19 @@ export async function POST(req: Request) {
       indexSummary ?? undefined
     );
 
-    if (lastUserMessage) {
-      void trackChat(siteKey, {
-        host,
-        messageLength: lastUserMessage.content.length,
-      });
+    const sources = extractResponseSources(knowledgeChunks, 3);
 
-      if (site.logConversations) {
-        void appendConversationEntry(
-          siteKey,
-          effectiveSessionId,
-          {
-            role: "user",
-            content: lastUserMessage.content,
-            at: new Date().toISOString(),
-          },
-          { host, pageUrl }
-        );
-      }
+    if (lastUserMessage && site.logConversations) {
+      void appendConversationEntry(
+        siteKey,
+        effectiveSessionId,
+        {
+          role: "user",
+          content: lastUserMessage.content,
+          at: new Date().toISOString(),
+        },
+        { host, pageUrl }
+      );
     }
 
     const result = streamText({
@@ -168,7 +165,17 @@ export async function POST(req: Request) {
       // Coupe-circuit coût : évite une réponse anormalement longue (boucle du
       // modèle, prompt abusif...) qui gonflerait la facture Mistral.
       maxOutputTokens: LIMITS.maxOutputTokens,
-      onFinish: ({ text }) => {
+      onFinish: ({ text, usage }) => {
+        if (lastUserMessage) {
+          void trackChat(siteKey, {
+            host,
+            messageLength: lastUserMessage.content.length,
+            latencyMs: Date.now() - startedAt,
+            inputTokens: usage?.inputTokens,
+            outputTokens: usage?.outputTokens,
+            chunksUsed: knowledgeChunks.length,
+          });
+        }
         if (!site.logConversations || !text) return;
         void appendConversationEntry(
           siteKey,
@@ -201,8 +208,15 @@ export async function POST(req: Request) {
       });
     }
 
+    const responseHeaders: Record<string, string> = {
+      ...corsHeaders(origin, true),
+    };
+    if (sources.length > 0) {
+      responseHeaders["X-Bulle-Sources"] = encodeSourcesHeader(sources);
+    }
+
     return result.toTextStreamResponse({
-      headers: corsHeaders(origin, true),
+      headers: responseHeaders,
     });
   } catch (error) {
     console.error("[Bulle chat]", error);
