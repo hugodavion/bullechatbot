@@ -68,6 +68,12 @@ test("admin page loads and rejects unauthenticated overview requests", async ({
     data: { siteKey: "demo", query: "tarifs" },
   });
   expect(ragResponse.status()).toBe(401);
+
+  const exportResponse = await request.get("/api/admin/export?siteKey=demo&format=json");
+  expect(exportResponse.status()).toBe(401);
+
+  const docsResponse = await request.get("/api/admin/documents?siteKey=demo");
+  expect(docsResponse.status()).toBe(401);
 });
 
 test("feedback endpoint rejects invalid payloads", async ({ request }) => {

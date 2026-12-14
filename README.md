@@ -15,13 +15,16 @@ Assistant IA embarquable pour sites web — widget JS + API Next.js.
 
 Bulle tourne sur le **port 3001** en local pour éviter le conflit avec bulletonsite (3000).
 
-## Stack
+## Stack & fonctionnalités
 
-- **Next.js 15** (App Router) + TypeScript
-- **Mistral** (chat + embeddings RAG) ou **Ollama** en local
-- Widget embarquable (`public/widget/bulle.js`)
-- Persistance **Vercel Blob** (sites, index, analytics, quotas)
-- Tailwind CSS 4
+- **Next.js 15** (App Router) + TypeScript + Tailwind CSS 4
+- **RAG hybride** : crawl sitemap + Schema.org JSON-LD, fusion embeddings (`mistral-embed`) + mots-clés + boost page courante
+- **Ingestion de documents** : ajout de fichiers **Markdown, TXT et PDF** (ou texte collé) depuis `/admin`, conservés lors des réindexations web
+- **Citations cliquables & feedback** : sources RAG transmises via `X-Bulle-Sources` et votes `👍 / 👎` par réponse (`POST /api/feedback`)
+- **Widget embarquable** (`public/widget/bulle.js`, < 30 Ko, 0 dépendance) avec API `window.Bulle.open()` / `window.Bulle.ask()`
+- **Tableau de bord `/admin`** : observabilité par site (latence moyenne/p95, tokens, coût EUR estimé, taux de satisfaction), **RAG Inspector** (« Tester une question » avec détail des scores), gestion des documents et **export JSON / CSV** (conversations & feedbacks)
+- **Qualité & CI** : tests unitaires, tests E2E Playwright, benchmark RAG (`npm run eval`) et endpoint `/api/health`
+- **Persistance Vercel Blob** (sites, index, documents, analytics, quotas) + **Upstash Redis** optionnel pour le rate-limit distribué
 
 ### Services en production
 
@@ -161,11 +164,13 @@ Générer une clé : `npm run generate-site-key`
 ## Scripts
 
 ```bash
-npm run dev      # Next dev :3001
-npm run build    # production
-npm run start    # serveur prod local
-npm run lint
-npm run test     # tests unitaires
+npm run dev       # Next dev :3001
+npm run build     # build widget versionné + Next.js production
+npm run start     # serveur prod local
+npm run lint      # ESLint
+npm run test      # tests unitaires
+npm run test:e2e  # tests E2E Playwright
+npm run eval      # benchmark retrieval RAG (Hit@1, Hit@3, MRR)
 ```
 
 ## Contact

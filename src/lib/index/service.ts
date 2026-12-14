@@ -1,4 +1,5 @@
 import { crawlSite } from "@/lib/crawl/crawler";
+import { getAllSiteDocumentChunks } from "@/lib/documents";
 import { enrichChunksWithEmbeddings } from "@/lib/index/embeddings";
 import { searchChunks, searchChunksDetailed } from "@/lib/index/search";
 import {
@@ -131,9 +132,13 @@ export async function searchSiteKnowledge(
   pageUrl?: string
 ): Promise<ContentChunk[]> {
   const indexKey = getIndexKey(siteKey, pageUrl);
-  const index = await loadIndex(indexKey);
-  if (!index || index.chunks.length === 0) return [];
-  return searchChunks(index.chunks, query, 6, { pageUrl });
+  const [index, docChunks] = await Promise.all([
+    loadIndex(indexKey),
+    getAllSiteDocumentChunks(siteKey),
+  ]);
+  const allChunks = [...(index?.chunks ?? []), ...docChunks];
+  if (allChunks.length === 0) return [];
+  return searchChunks(allChunks, query, 6, { pageUrl });
 }
 
 export async function inspectSiteKnowledge(
@@ -142,8 +147,12 @@ export async function inspectSiteKnowledge(
   options?: { pageUrl?: string; limit?: number }
 ) {
   const indexKey = getIndexKey(siteKey, options?.pageUrl);
-  const index = await loadIndex(indexKey);
-  if (!index) {
+  const [index, docChunks] = await Promise.all([
+    loadIndex(indexKey),
+    getAllSiteDocumentChunks(siteKey),
+  ]);
+  const allChunks = [...(index?.chunks ?? []), ...docChunks];
+  if (allChunks.length === 0) {
     return {
       indexed: false,
       pageCount: 0,
@@ -154,7 +163,7 @@ export async function inspectSiteKnowledge(
   }
 
   const scored = await searchChunksDetailed(
-    index.chunks,
+    allChunks,
     query,
     options?.limit ?? 6,
     { pageUrl: options?.pageUrl }
@@ -162,10 +171,10 @@ export async function inspectSiteKnowledge(
 
   return {
     indexed: true,
-    indexedAt: index.indexedAt,
-    pageCount: index.pageCount,
-    chunkCount: index.chunks.length,
-    hasEmbeddings: index.chunks.some((c) => Boolean(c.embedding?.length)),
+    indexedAt: index?.indexedAt,
+    pageCount: index?.pageCount ?? 0,
+    chunkCount: allChunks.length,
+    hasEmbeddings: allChunks.some((c) => Boolean(c.embedding?.length)),
     results: scored.map((item) => ({
       id: item.chunk.id,
       title: item.chunk.title,

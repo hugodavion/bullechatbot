@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { DocumentManager } from "@/components/DocumentManager";
 import { RagInspector } from "@/components/RagInspector";
 
 interface SiteQuotas {
@@ -824,6 +825,24 @@ export function AdminDashboard() {
               >
                 {logsSiteKey === site.siteKey ? "Masquer logs" : "Conversations"}
               </button>
+              <a
+                href={`/api/admin/export?siteKey=${encodeURIComponent(site.siteKey)}&format=json`}
+                className="rounded-lg border px-3 py-1.5 text-sm hover:bg-slate-50"
+              >
+                Export JSON
+              </a>
+              <a
+                href={`/api/admin/export?siteKey=${encodeURIComponent(site.siteKey)}&format=csv&scope=conversations`}
+                className="rounded-lg border px-3 py-1.5 text-sm hover:bg-slate-50"
+              >
+                CSV logs
+              </a>
+              <a
+                href={`/api/admin/export?siteKey=${encodeURIComponent(site.siteKey)}&format=csv&scope=feedbacks`}
+                className="rounded-lg border px-3 py-1.5 text-sm hover:bg-slate-50"
+              >
+                CSV feedbacks
+              </a>
               <button
                 onClick={() => handlePurgeLogs(site.siteKey)}
                 disabled={actionLoading === `purge-${site.siteKey}`}
@@ -889,6 +908,12 @@ export function AdminDashboard() {
           siteKey: s.siteKey,
           name: s.name,
           baseUrl: s.index.baseUrl,
+        }))}
+      />
+      <DocumentManager
+        sites={sites.map((s) => ({
+          siteKey: s.siteKey,
+          name: s.name,
         }))}
       />
     </div>
