@@ -63,4 +63,76 @@ test("admin page loads and rejects unauthenticated overview requests", async ({
 
   const apiResponse = await request.get("/api/admin/overview");
   expect(apiResponse.status()).toBe(401);
+
+  const ragResponse = await request.post("/api/admin/inspect-rag", {
+    data: { siteKey: "demo", query: "tarifs" },
+  });
+  expect(ragResponse.status()).toBe(401);
+});
+
+test("feedback endpoint rejects invalid payloads", async ({ request }) => {
+  const response = await request.post("/api/feedback", {
+    data: { siteKey: "demo", rating: "invalid" },
+  });
+  expect(response.status()).toBe(400);
+});
+
+test("1-click demo prompt opens widget, renders RAG sources, and sends feedback", async ({
+  page,
+}) => {
+  const sourcesHeader = Buffer.from(
+    JSON.stringify([
+      { title: "Sécurité & Isolation", url: "https://example.com/securite" },
+    ]),
+    "utf-8"
+  ).toString("base64");
+
+  await page.route(/\/api\/(assist|q|chat)$/, async (route) => {
+    await route.fulfill({
+      status: 200,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "X-Bulle-Sources": sourcesHeader,
+        "Access-Control-Expose-Headers": "X-Bulle-Sources",
+      },
+      body: "Bulle isole chaque site par clé dédiée.",
+    });
+  });
+
+  let feedbackPayload: { siteKey?: string; rating?: string } | null = null;
+  await page.route("**/api/feedback", async (route) => {
+    feedbackPayload = route.request().postDataJSON();
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ok: true }),
+    });
+  });
+
+  await page.goto("/");
+
+  // Wait for widget script to register window.Bulle
+  await page.waitForFunction(() => Boolean((window as unknown as { Bulle?: unknown }).Bulle));
+
+  const demoButton = page.getByRole("button", {
+    name: "Comment fonctionne le RAG hybride ?",
+  });
+  await expect(demoButton).toBeVisible();
+  await demoButton.click();
+
+  await expect(
+    page.getByText("Bulle isole chaque site par clé dédiée.")
+  ).toBeVisible();
+
+  const sourceLink = page.getByRole("link", {
+    name: /Sécurité & Isolation/,
+  });
+  await expect(sourceLink).toBeVisible();
+  await expect(sourceLink).toHaveAttribute("href", "https://example.com/securite");
+
+  const upButton = page.getByRole("button", { name: "Réponse utile" });
+  await expect(upButton).toBeVisible();
+  await upButton.click();
+
+  await expect.poll(() => feedbackPayload?.rating).toBe("up");
 });

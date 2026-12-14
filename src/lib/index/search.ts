@@ -111,20 +111,28 @@ function scoreChunksByEmbeddings(
   return scores;
 }
 
+export interface ScoredChunk {
+  chunk: ContentChunk;
+  totalScore: number;
+  embeddingScore: number;
+  keywordScore: number;
+  pageBoost: number;
+}
+
 /**
- * Fusion hybride embeddings + mots-clés (moyenne pondérée) + boost page courante.
+ * Fusion hybride détaillée (scores par composante) pour l'inspecteur RAG.
  */
-export function mergeHybridScores(
+export function mergeHybridScoresDetailed(
   chunks: ContentChunk[],
   embeddingScores: Map<string, number>,
   keywordScores: Map<string, number>,
   pageUrl?: string,
   limit = 6
-): ContentChunk[] {
+): ScoredChunk[] {
   const byId = new Map(chunks.map((chunk) => [chunk.id, chunk]));
   const ids = new Set([...embeddingScores.keys(), ...keywordScores.keys()]);
 
-  const ranked = [...ids]
+  return [...ids]
     .map((id) => {
       const chunk = byId.get(id);
       if (!chunk) return null;
@@ -136,24 +144,46 @@ export function mergeHybridScores(
       if (hasEmb && hasKw) base = 0.65 * emb + 0.35 * kw;
       else if (hasEmb) base = emb;
       else base = kw;
-      const score = base + pageRelevanceBoost(chunk.url, pageUrl);
-      return { chunk, score };
+      const boost = pageRelevanceBoost(chunk.url, pageUrl);
+      const totalScore = base + boost;
+      return {
+        chunk,
+        totalScore: Math.round(totalScore * 1000) / 1000,
+        embeddingScore: Math.round(emb * 1000) / 1000,
+        keywordScore: Math.round(kw * 1000) / 1000,
+        pageBoost: Math.round(boost * 1000) / 1000,
+      };
     })
-    .filter((item): item is { chunk: ContentChunk; score: number } =>
-      Boolean(item && item.score > 0)
-    )
-    .sort((a, b) => b.score - a.score)
+    .filter((item): item is ScoredChunk => Boolean(item && item.totalScore > 0))
+    .sort((a, b) => b.totalScore - a.totalScore)
     .slice(0, limit);
-
-  return ranked.map((item) => item.chunk);
 }
 
-export async function searchChunks(
+/**
+ * Fusion hybride embeddings + mots-clés (moyenne pondérée) + boost page courante.
+ */
+export function mergeHybridScores(
+  chunks: ContentChunk[],
+  embeddingScores: Map<string, number>,
+  keywordScores: Map<string, number>,
+  pageUrl?: string,
+  limit = 6
+): ContentChunk[] {
+  return mergeHybridScoresDetailed(
+    chunks,
+    embeddingScores,
+    keywordScores,
+    pageUrl,
+    limit
+  ).map((item) => item.chunk);
+}
+
+export async function searchChunksDetailed(
   chunks: ContentChunk[],
   query: string,
   limit = 6,
   options?: { pageUrl?: string }
-): Promise<ContentChunk[]> {
+): Promise<ScoredChunk[]> {
   if (chunks.length === 0) return [];
 
   const keywordScores = scoreChunksByKeywords(chunks, query);
@@ -171,11 +201,21 @@ export async function searchChunks(
     return [];
   }
 
-  return mergeHybridScores(
+  return mergeHybridScoresDetailed(
     chunks,
     embeddingScores,
     keywordScores,
     options?.pageUrl,
     limit
   );
+}
+
+export async function searchChunks(
+  chunks: ContentChunk[],
+  query: string,
+  limit = 6,
+  options?: { pageUrl?: string }
+): Promise<ContentChunk[]> {
+  const results = await searchChunksDetailed(chunks, query, limit, options);
+  return results.map((item) => item.chunk);
 }

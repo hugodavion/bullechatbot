@@ -5,6 +5,7 @@ export function corsHeaders(origin?: string | null, allowed = true) {
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS, PATCH, DELETE",
     "Access-Control-Allow-Headers":
       "Content-Type, Authorization, X-Bulle-Site-Key, X-Bulle-Admin-Secret",
+    "Access-Control-Expose-Headers": "X-Bulle-Sources",
   };
 
   if (origin && allowed) {

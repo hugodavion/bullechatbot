@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { RagInspector } from "@/components/RagInspector";
 
 interface SiteQuotas {
   maxChatsPerDay?: number;
@@ -43,6 +44,16 @@ interface SiteOverview {
     syncsToday: number;
     lastChatAt?: string;
     lastSyncAt?: string;
+    observability?: {
+      avgLatencyMs: number | null;
+      p95LatencyMs: number | null;
+      totalInputTokens: number;
+      totalOutputTokens: number;
+      estimatedCostEur: number;
+      feedbackUp: number;
+      feedbackDown: number;
+      satisfactionRate: number | null;
+    };
   };
   alerts: SiteAlert[];
   recentErrors: OpsError[];
@@ -698,6 +709,41 @@ export function AdminDashboard() {
               Total : {site.analytics.totalChats} conversations ·{" "}
               {site.analytics.totalSyncs} syncs
             </p>
+            {site.analytics.observability && (
+              <div className="mt-2.5 flex flex-wrap gap-2 text-xs">
+                <span className="rounded-md bg-slate-100 px-2 py-1 text-slate-700">
+                  Latence :{" "}
+                  <strong>
+                    {site.analytics.observability.avgLatencyMs !== null
+                      ? `${site.analytics.observability.avgLatencyMs} ms`
+                      : "—"}
+                  </strong>
+                  {site.analytics.observability.p95LatencyMs !== null
+                    ? ` (p95 ${site.analytics.observability.p95LatencyMs} ms)`
+                    : ""}
+                </span>
+                <span className="rounded-md bg-slate-100 px-2 py-1 text-slate-700">
+                  Tokens :{" "}
+                  <strong>
+                    {(
+                      site.analytics.observability.totalInputTokens +
+                      site.analytics.observability.totalOutputTokens
+                    ).toLocaleString("fr-FR")}
+                  </strong>{" "}
+                  (~{site.analytics.observability.estimatedCostEur.toFixed(4)} €)
+                </span>
+                <span className="rounded-md bg-slate-100 px-2 py-1 text-slate-700">
+                  Satisfaction :{" "}
+                  <strong>
+                    {site.analytics.observability.satisfactionRate !== null
+                      ? `${site.analytics.observability.satisfactionRate}%`
+                      : "—"}
+                  </strong>{" "}
+                  (👍 {site.analytics.observability.feedbackUp} / 👎{" "}
+                  {site.analytics.observability.feedbackDown})
+                </span>
+              </div>
+            )}
             <div className="mt-4 space-y-3">
               {site.alerts?.length > 0 && (
                 <div className="space-y-2">
@@ -838,6 +884,13 @@ export function AdminDashboard() {
           </article>
         ))}
       </div>
+      <RagInspector
+        sites={sites.map((s) => ({
+          siteKey: s.siteKey,
+          name: s.name,
+          baseUrl: s.index.baseUrl,
+        }))}
+      />
     </div>
   );
 }

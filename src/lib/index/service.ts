@@ -1,6 +1,6 @@
 import { crawlSite } from "@/lib/crawl/crawler";
 import { enrichChunksWithEmbeddings } from "@/lib/index/embeddings";
-import { searchChunks } from "@/lib/index/search";
+import { searchChunks, searchChunksDetailed } from "@/lib/index/search";
 import {
   acquireIndexLock,
   extractHost,
@@ -134,6 +134,49 @@ export async function searchSiteKnowledge(
   const index = await loadIndex(indexKey);
   if (!index || index.chunks.length === 0) return [];
   return searchChunks(index.chunks, query, 6, { pageUrl });
+}
+
+export async function inspectSiteKnowledge(
+  siteKey: string,
+  query: string,
+  options?: { pageUrl?: string; limit?: number }
+) {
+  const indexKey = getIndexKey(siteKey, options?.pageUrl);
+  const index = await loadIndex(indexKey);
+  if (!index) {
+    return {
+      indexed: false,
+      pageCount: 0,
+      chunkCount: 0,
+      hasEmbeddings: false,
+      results: [],
+    };
+  }
+
+  const scored = await searchChunksDetailed(
+    index.chunks,
+    query,
+    options?.limit ?? 6,
+    { pageUrl: options?.pageUrl }
+  );
+
+  return {
+    indexed: true,
+    indexedAt: index.indexedAt,
+    pageCount: index.pageCount,
+    chunkCount: index.chunks.length,
+    hasEmbeddings: index.chunks.some((c) => Boolean(c.embedding?.length)),
+    results: scored.map((item) => ({
+      id: item.chunk.id,
+      title: item.chunk.title,
+      url: item.chunk.url,
+      totalScore: item.totalScore,
+      embeddingScore: item.embeddingScore,
+      keywordScore: item.keywordScore,
+      pageBoost: item.pageBoost,
+      excerpt: item.chunk.text.slice(0, 260),
+    })),
+  };
 }
 
 export async function reindexNextSite(): Promise<{
